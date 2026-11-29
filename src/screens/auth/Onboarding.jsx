@@ -2,36 +2,34 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { useStore } from '../../store/AppStore'
+import { Logo } from '../../components/ui'
 
 const SLIDES = [
   {
-    emoji: '🧭',
-    bg: 'linear-gradient(150deg,#efeaff,#dcd3ff)',
-    title: 'Temukan quest seru dari brand lokal',
-    text: 'Bikin konten, survei lapangan, jaga event, sampai mystery shopper — pilih yang paling cocok denganmu.',
+    emoji: '🗺️',
+    title: 'Temukan quest di sekitarmu',
+    text: 'Lihat quest dari brand terverifikasi lewat daftar atau peta. Filter berdasarkan jarak, reward, durasi, dan level.',
     floaters: [
-      { t: '🎬 Konten Kreator', s: { top: 40, left: 24 } },
-      { t: 'Sisa 2 slot!', s: { bottom: 50, right: 22, color: 'var(--danger)' } },
+      { t: '📍 0,8 km · Rp50.000', s: { top: 40, left: 20 } },
+      { t: 'Sisa 2 slot!', s: { bottom: 48, right: 20, color: 'var(--danger)' } },
     ],
   },
   {
-    emoji: '💸',
-    bg: 'linear-gradient(150deg,#e3f8ee,#c6f0dc)',
-    title: 'Kerjakan, kirim bukti, langsung dibayar',
-    text: 'Selesaikan setiap misi, unggah hasil kerjamu, dan bayaran masuk ke dompet setelah disetujui brand.',
+    emoji: '📸',
+    title: 'Selesaikan & kirim bukti',
+    text: 'Foto/video langsung dari kamera, lokasi GPS dan waktu tercatat otomatis. Reward dari escrow cair ke dompet setelah disetujui.',
     floaters: [
-      { t: '+Rp150.000', s: { top: 44, right: 26, color: 'var(--success)' } },
-      { t: '⭐ 5.0 dari Kopi Senja', s: { bottom: 46, left: 22 } },
+      { t: '✓ Radius GPS lolos', s: { top: 44, right: 20, color: 'var(--success)' } },
+      { t: '+Rp150.000', s: { bottom: 46, left: 20, color: 'var(--primary)' } },
     ],
   },
   {
-    emoji: '🎯',
-    bg: 'linear-gradient(150deg,#fff3da,#ffe2a8)',
-    title: 'Wujudkan target keuanganmu',
-    text: 'Pasang target tabungan, pantau progresnya, dan lihat berapa quest lagi yang perlu kamu selesaikan.',
+    emoji: '🏆',
+    title: 'Naik level, buka quest besar',
+    text: 'Kumpulkan XP dari Bronze ke Platinum, jaga streak, koleksi badge, dan buka quest dengan reward lebih besar.',
     floaters: [
-      { t: '💻 Laptop Baru · 64%', s: { top: 42, left: 22 } },
-      { t: '≈ 6 quest lagi', s: { bottom: 50, right: 24, color: 'var(--primary)' } },
+      { t: '🥈 Silver → 🥇 Gold', s: { top: 42, left: 20 } },
+      { t: '🔥 Streak +2 XP', s: { bottom: 50, right: 22, color: 'var(--teal)' } },
     ],
   },
 ]
@@ -47,16 +45,16 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="screen" style={{ display: 'flex', flexDirection: 'column', background: 'var(--surface)' }}>
+    <div className="screen fill">
       <div className="row between pad" style={{ height: 52 }}>
-        <span className="bold text-primary">Garapin</span>
+        <Logo size={20} />
         {i < SLIDES.length - 1 && (
           <button className="small bold muted" onClick={finish}>
             Lewati
           </button>
         )}
       </div>
-      <div className="onb-art" style={{ background: s.bg }} key={i}>
+      <div className="onb-art" key={i}>
         <span className="big anim-pop">{s.emoji}</span>
         {s.floaters.map((f, k) => (
           <span key={k} className="floater anim-rise" style={{ ...f.s, animationDelay: 0.15 + k * 0.15 + 's' }}>
@@ -70,7 +68,7 @@ export default function Onboarding() {
             <i key={k} className={k === i ? 'on' : ''} />
           ))}
         </div>
-        <h1 className="h1 anim-rise" key={'t' + i} style={{ fontSize: 25, lineHeight: 1.25 }}>
+        <h1 className="h1 anim-rise" key={'t' + i} style={{ fontSize: 22, lineHeight: 1.3 }}>
           {s.title}
         </h1>
         <p className="ink2 mt12 anim-rise" key={'p' + i} style={{ lineHeight: 1.6, fontSize: 14.5 }}>
