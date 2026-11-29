@@ -1,43 +1,28 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Shield } from 'lucide-react'
+import { Logo } from '../../components/ui'
 
 const ROLES = [
-  {
-    id: 'pekerja',
-    emoji: '👷',
-    color: '#efeaff',
-    title: 'Saya Pekerja',
-    text: 'Cari & kerjakan quest dari brand, dapatkan penghasilan tambahan, dan capai target keuanganmu.',
-  },
-  {
-    id: 'brand',
-    emoji: '🏢',
-    color: '#fff3da',
-    title: 'Saya Brand',
-    text: 'Buka quest untuk kebutuhan bisnismu dan temukan pekerja terbaik dengan cepat.',
-  },
+  { id: 'player', emoji: '🎮', title: 'Saya Player', text: 'Ambil quest dari brand, kirim bukti, kumpulkan XP, dan tarik reward ke e-wallet/bank.' },
+  { id: 'brand', emoji: '🏢', title: 'Saya Brand', text: 'Buat quest, danai escrow, dan tinjau bukti dari player terverifikasi.' },
 ]
 
 export default function PilihPeran() {
-  const [role, setRole] = useState('pekerja')
+  const [role, setRole] = useState('player')
   const nav = useNavigate()
   return (
-    <div className="screen" style={{ display: 'flex', flexDirection: 'column', background: 'var(--surface)' }}>
-      <div className="pad" style={{ paddingTop: 36, flex: 1 }}>
-        <div className="logo-mark" style={{ width: 56, height: 56, fontSize: 26, borderRadius: 18, background: 'var(--primary)', color: '#fff' }}>
-          G
-        </div>
+    <div className="screen fill">
+      <div className="pad" style={{ paddingTop: 32, flex: 1 }}>
+        <Logo size={36} />
         <h1 className="h1 mt24">Halo! 👋</h1>
         <p className="ink2 mt8" style={{ lineHeight: 1.55 }}>
-          Kamu mau bergabung di Garapin sebagai apa? Peran ini bisa diganti nanti dari menu profil.
+          Kamu mau bergabung di XON sebagai apa?
         </p>
         <div className="stack mt24">
           {ROLES.map((r) => (
             <button key={r.id} className={`role-card ${role === r.id ? 'active' : ''}`} onClick={() => setRole(r.id)}>
-              <span className="em" style={{ background: r.color }}>
-                {r.emoji}
-              </span>
+              <span className="em">{r.emoji}</span>
               <span className="grow">
                 <span className="h3" style={{ display: 'block' }}>
                   {r.title}
@@ -51,9 +36,12 @@ export default function PilihPeran() {
           ))}
         </div>
       </div>
-      <div className="pad" style={{ paddingBottom: 28 }}>
+      <div className="pad" style={{ paddingBottom: 20 }}>
         <button className="btn btn-primary block" onClick={() => nav(`/masuk/${role}`)}>
           Lanjutkan <ArrowRight size={18} />
+        </button>
+        <button className="btn block small muted mt8" style={{ height: 40 }} onClick={() => nav('/masuk/admin')}>
+          <Shield size={15} /> Masuk sebagai Admin XON
         </button>
       </div>
     </div>

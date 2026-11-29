@@ -1,72 +1,69 @@
-# Garapin — Mobile Web Mockup
+# XON — Mobile Web Mockup
 
-A clickable, mobile-only mockup of a quest-based gig app (fully in Bahasa Indonesia). There is **no backend**: all data is mock data in a single store and is saved in the browser's `localStorage`, so actions on one side show up on the other.
+A clickable, mobile-only mockup of **XON**, a quest marketplace (fully in Bahasa Indonesia). It follows the brief in `XON - Dev information.pdf`. There is **no backend**: all data is mock data in a single store, saved in the browser's `localStorage`, so actions by one role show up for the others.
 
-- **Brand** opens quests (title, description, category, location, tasks, requirements, timeline, slots, budget) and reviews, pays, and rates workers.
-- **Pekerja** browses and takes quests, ticks off tasks, submits proof, gets paid and reviewed, and tracks a financial target.
+| Role | What they do in the mockup |
+|---|---|
+| **Player** | Log in with phone + OTP, KYC (KTP, NIK check, liveness selfie, 18+, same-name bank account), browse the quest feed as a list or map, take quests (slot locked until the deadline), submit camera photo/video with GPS and timestamp, get paid into the wallet, withdraw, earn XP/levels/badges/streaks, rate brands |
+| **Brand** | Register + KYB (NIB/NPWP/akta, PIC KYC, power of attorney for agencies, brand-ownership code, 2FA), create quests (or use UMKM templates), fund escrow, review the proof queue (approve/reject + 1–5 rating, map, auto-checks), reports with PDF export, packages, find & invite players |
+| **Admin XON** | KYB/KYC verification, first-quest review, reported quests & takedowns, anti-fraud flags & appeals, disputes (24-hour SLA), finance/ledger, audit log |
 
 ## Running it
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm run build    # static output in dist/ (relative paths, can be hosted anywhere)
+npm run build    # static output in dist/
 ```
 
-## Deploying to GitHub Pages
-
-The workflow in [.github/workflows/deploy.yml](.github/workflows/deploy.yml) builds and deploys automatically on every push to `main`.
-
-1. Push the repo to GitHub (branch `main`).
-2. In the repo, open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-3. Open the **Actions** tab and wait for "Deploy ke GitHub Pages" to finish. The site will be at `https://<username>.github.io/<repo-name>/`.
-
-The build works under any repo name without config changes: assets use relative paths (`base: './'`) and routing uses `#/` URLs, so refreshing a page or opening a deep link never 404s.
-
-On a phone the app fills the screen. On desktop it shows inside a phone frame, and on wide screens (≥960px) a **Panel Demo** appears with a role switcher, a guided flow, and a data reset.
+On desktop the app sits in a phone frame. On wide screens (≥960px) a **Panel Demo** appears with a role switcher (Player / Brand / Admin), the demo flow, and buttons to reset data or switch back to the demo accounts.
 
 ## Demo flow
 
-1. **Brand** → `+` button → "Isi contoh" → go through the 5 steps → *Terbitkan Quest*
-2. **Pekerja** → Jelajah → open the new quest → *Ambil Quest*
-3. **Pekerja** → tick every task → upload proof (simulated) → *Kirim Hasil Kerja*
-4. **Brand** → Notifikasi / Quest → *Tinjau* → *Setujui & Bayar* with a rating (or *Minta Revisi*)
-5. **Pekerja** → Dompet and Target go up, and the payment and review notifications arrive
+1. **Brand** (Kopi Senja) → `+` → "Template UMKM" → publish → escrow is locked
+2. **Player** (Dimas) → Jelajah → open the quest → *Ambil Quest*
+3. **Player** → tick tasks → detect GPS → take a camera photo → link → *Kirim Bukti* → auto-checks
+4. **Brand** → Quest → Review → *Setujui & Bayar* with a rating (or *Tolak* with a reason)
+5. **Player** → reward arrives, XP + streak bonus, rate the brand
+6. **Admin** → approve a KYB, take down a reported quest, decide a dispute, block a fraud account
 
-Switch roles from **Profil → Mode Demo** or from the desktop panel.
+Also try: **register a new player** (`Masuk → Daftar sebagai player baru` → city & interests → KYC; set a birth year of 2010 to see the under-18 rejection) and **register a new brand** (`Masuk Brand → Daftar & verifikasi usaha` → KYB → approve it as Admin).
 
-## Screen map
+## Business rules in the mockup
 
-| Route | Screen |
-|---|---|
-| `/`, `/onboarding`, `/peran`, `/masuk/:role` | Splash, onboarding, role choice, OTP login |
-| `/p/beranda` | Pekerja home: balance, target, ongoing quests, categories, recommendations |
-| `/p/jelajah` | Search, category filter, sort |
-| `/p/quest/:id` | Quest detail + take-quest confirmation |
-| `/p/quest` | Quest Saya (Berjalan / Ditinjau / Selesai) |
-| `/p/kerja/:pid` | Work progress: task checklist, upload proof, revision, payment + review |
-| `/p/dompet`, `/p/tarik` | Wallet, transaction history, withdrawal |
-| `/p/target` | Financial target: progress ring, milestones, plan, suggested quests |
-| `/p/profil`, `/p/ulasan` | Profile, level/XP, reviews |
-| `/b/beranda` | Brand dashboard: balance, held funds, items awaiting review, stats |
-| `/b/buat`, `/b/buat/:id` | 5-step quest creation (Info, Tasks & Requirements, Schedule & Slots, Budget, Review) / edit a draft |
-| `/b/quest` | Quest list (Aktif / Tinjau / Draf / Selesai) |
-| `/b/quest/:id` | Manage a quest: slots, workers, budget, close the quest (refunds the remaining funds) |
-| `/b/tinjau/:pid` | Review a worker: approve & pay + rating, or request a revision |
-| `/b/dompet`, `/b/topup` | Brand wallet, worker payments, top up |
-| `/p/notifikasi`, `/b/notifikasi`, `/sukses` | Notifications, success page |
+All rules live in [`src/data/mock.js`](src/data/mock.js) (`RULES`, `LEVELS`, `PACKAGES`, `KYB_TIERS`, `BANNED`).
+
+| Rule | Value | Source |
+|---|---|---|
+| Auto-approve if not reviewed (and auto-checks are clean) | 48 hours | brief |
+| Dispute SLA | 24 hours | brief |
+| XP per quest | easy 5 / medium 7 / hard 10 | brief (5–10 XP) |
+| Streak bonus | 3 days + 30 perfect quests → +2 XP/quest, resets on a non-perfect rating | brief |
+| Levels | Bronze 0 · Silver 2.500 · Gold 5.000 · Platinum 10.000 XP | **assumption** (brief: "Ambang XP: 10000") |
+| Minimum withdrawal | Rp50.000 | **assumption** (brief: `[Rp__]`) |
+| Daily withdrawal limit / daily quest limit | Rp5 jt / 5 quests | **assumption** |
+| Service fee | 5% of escrow | **assumption** |
+| Minimum reward (BAD BRAND) | Rp25.000 (Rp50.000) | **assumption** |
+| Package quotas (Starter/Pro/Bisnis) | 3 / 15 / 50 active quests | **assumption** |
 
 ## Structure (for backend work later)
 
 ```
 src/
-  data/mock.js         seed data (quests, participations, brands, workers, ...)
-  store/AppStore.jsx   reducer + every action (TAKE_QUEST, SUBMIT_WORK, APPROVE_WORK, ...)
-                       — these map one-to-one to future API endpoints
-  components/          UI building blocks (Layout, QuestCard, ui)
-  screens/{auth,pekerja,brand,shared}/
+  data/mock.js         rules, constants & seed data (players, brands, quests, submissions, disputes, flags…)
+  store/AppStore.jsx   reducer + every action (TAKE_QUEST, SUBMIT_PROOF, APPROVE_WORK, KYB_DECISION,
+                       RESOLVE_DISPUTE, TAKEDOWN_QUEST, AUTO_APPROVE_DUE, …) — maps 1:1 to future API endpoints
+  components/          Layout (phone frame, tab bars), QuestCard, ui (MapView, AutoChecks, Tier, …)
+  screens/auth         splash, onboarding, role choice, login (OTP / email + 2FA), brand registration (KYB)
+  screens/player       Beranda, Jelajah (list/map), Detail, Quest Saya, Kerjakan (proof), Dompet, Tarik,
+                       Target, Level, Profil, KYC, Minat
+  screens/brand        Beranda, Quest, Buat Quest, Kelola, Tinjau Bukti, Laporan, Paket, Cari Player,
+                       KYB Status, Dompet, Top Up, Profil
+  screens/admin        Beranda, Verifikasi, Moderasi, Sengketa, Keuangan + detail screens & Audit
 ```
 
-Core domain model: **Quest** (has `slots`, `budget` per worker, `objectives`, `requirements`, `startDate`/`endDate`, `status`) ↔ **Participation** (worker × quest, `status`: `berjalan` → `ditinjau` → `revisi`/`selesai`, `progress[]`, `files`, `review`, `paidAt`).
+Stack: Vite + React 18 + React Router (HashRouter) + lucide-react. Plain CSS ([`src/styles.css`](src/styles.css)); fonts Inter + Silkscreen (pixel).
 
-Stack: Vite + React 18 + React Router (HashRouter) + lucide-react. Plain CSS (`src/styles.css`), font: Plus Jakarta Sans.
+## Deploying to GitHub Pages
+
+The workflow in [.github/workflows/deploy.yml](.github/workflows/deploy.yml) builds and deploys on every push to `master` (or `main`). In the repo set **Settings → Pages → Source → GitHub Actions**. The build works under any repo name (relative `base: './'` + `#/` routing).

@@ -56,3 +56,34 @@ export const sapaan = () => {
 }
 
 export const uid = (p = 'id') => p + Math.random().toString(36).slice(2, 8)
+
+const HOUR = 3600000
+
+/** ISO string relatif terhadap sekarang, dalam jam (negatif = lampau) */
+export const jam = (offsetHours = 0) => new Date(Date.now() + offsetHours * HOUR).toISOString()
+
+export const sisaJam = (iso) => Math.ceil((new Date(iso).getTime() - Date.now()) / HOUR)
+
+export const labelSisaJam = (iso) => {
+  const h = sisaJam(iso)
+  if (h <= 0) return 'Lewat batas'
+  if (h < 24) return `${h} jam lagi`
+  return `${Math.floor(h / 24)} hari ${h % 24} jam lagi`
+}
+
+export const tanggalJam = (iso) =>
+  new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+export const jamMenit = (iso) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+
+export const usia = (dob) => {
+  const d = new Date(dob)
+  const n = new Date()
+  let a = n.getFullYear() - d.getFullYear()
+  if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--
+  return a
+}
+
+export const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString()
+
+export const durasi = (min) => (min >= 60 ? `${Math.round((min / 60) * 10) / 10} jam`.replace('.', ',') : `${min} menit`)

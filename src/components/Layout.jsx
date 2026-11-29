@@ -1,9 +1,9 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useRef } from 'react'
-import { Briefcase, Compass, Home, LayoutGrid, Plus, User, Wallet } from 'lucide-react'
-import { ME_BRAND, ME_WORKER } from '../data/mock'
-import { useStore } from '../store/AppStore'
-import { Toast } from './ui'
+import { Briefcase, Compass, Gavel, Home, LayoutGrid, Landmark, Plus, ShieldAlert, ShieldCheck, User, Wallet } from 'lucide-react'
+import { DEMO_BRAND, DEMO_PLAYER } from '../data/mock'
+import { useAdminStats, useBrandSubmissions, useStore } from '../store/AppStore'
+import { Logo, Toast } from './ui'
 
 function StatusBar() {
   return (
@@ -30,47 +30,58 @@ function StatusBar() {
   )
 }
 
+export const HOME_OF = { player: '/p/beranda', brand: '/b/beranda', admin: '/a/beranda' }
+
 function DemoPanel() {
   const { state, dispatch, showToast } = useStore()
   const nav = useNavigate()
   const role = state.auth.loggedIn ? state.auth.role : null
+  const usingDemo = state.auth.playerId === DEMO_PLAYER && state.auth.brandId === DEMO_BRAND
   const switchTo = (r) => {
     dispatch({ type: 'SWITCH_ROLE', role: r })
-    nav(r === 'brand' ? '/b/beranda' : '/p/beranda')
+    nav(HOME_OF[r])
   }
   return (
     <aside className="demo-panel">
-      <h3>🧭 Panel Demo</h3>
-      <p>
-        Mockup aplikasi <b>Garapin</b>. Semua data hanya simulasi dan tersimpan di browser ini.
-      </p>
-      <div className="seg tabs">
-        <button className={`tab ${role === 'pekerja' ? 'active' : ''}`} onClick={() => switchTo('pekerja')}>
-          👷 Pekerja
-        </button>
-        <button className={`tab ${role === 'brand' ? 'active' : ''}`} onClick={() => switchTo('brand')}>
-          🏢 Brand
-        </button>
+      <div className="row between">
+        <h3>Panel Demo</h3>
+        <Logo size={18} />
       </div>
-      <b style={{ color: 'var(--ink)' }}>Coba alur lengkapnya:</b>
+      <p>Mockup aplikasi XON. Semua data hanya simulasi dan tersimpan di browser ini.</p>
+      <div className="seg tabs">
+        {[
+          ['player', '🎮 Player'],
+          ['brand', '🏢 Brand'],
+          ['admin', '🛡️ Admin'],
+        ].map(([r, l]) => (
+          <button key={r} className={`tab ${role === r ? 'active' : ''}`} onClick={() => switchTo(r)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <b style={{ color: 'var(--ink)' }}>Alur lengkap:</b>
       <ol>
         <li>
-          <b>Brand</b> → tombol <b>+</b> → buat & terbitkan quest
+          <b>Brand</b> → <b>+</b> → buat quest & danai escrow
         </li>
         <li>
-          <b>Pekerja</b> → Jelajah → ambil quest tersebut
+          <b>Player</b> → Jelajah → ambil quest
         </li>
         <li>
-          <b>Pekerja</b> → Quest Saya → centang tugas → kirim hasil
+          <b>Player</b> → kirim bukti (kamera + GPS) → cek otomatis
         </li>
         <li>
-          <b>Brand</b> → Quest → tinjau → setujui, bayar & beri ulasan
+          <b>Brand</b> → Quest → tinjau → setujui/tolak + rating
         </li>
         <li>
-          <b>Pekerja</b> → Dompet & Target → saldo bertambah
+          <b>Player</b> → reward masuk dompet, XP & level naik, beri rating ke brand
+        </li>
+        <li>
+          <b>Admin</b> → verifikasi KYB, sengketa, laporan & anti-fraud
         </li>
       </ol>
-      <div className="row mt16">
+      <p className="xs mt8">Coba juga: daftar player baru (KYC) atau brand baru (KYB → disetujui Admin).</p>
+      <div className="row wrap mt16" style={{ gap: 8 }}>
         <button
           className="btn sm btn-ghost"
           onClick={() => {
@@ -80,10 +91,23 @@ function DemoPanel() {
         >
           ⟲ Ke awal
         </button>
+        {!usingDemo && (
+          <button
+            className="btn sm btn-soft-teal"
+            onClick={() => {
+              dispatch({ type: 'USE_DEMO_ACCOUNTS' })
+              if (role) nav(HOME_OF[role])
+              showToast('Kembali ke akun demo', 'info')
+            }}
+          >
+            Akun demo
+          </button>
+        )}
         <button
           className="btn sm btn-danger-soft"
           onClick={() => {
             dispatch({ type: 'RESET' })
+            if (role) nav(HOME_OF[role])
             showToast('Data demo sudah direset')
           }}
         >
@@ -146,47 +170,58 @@ function NavItem({ to, icon: Icon, label, badge }) {
   )
 }
 
-export function PekerjaTabs() {
-  const { state } = useStore()
-  const active = state.participations.filter((p) => p.workerId === ME_WORKER && ['berjalan', 'revisi'].includes(p.status)).length
+function Tabs({ children }) {
   return (
     <>
       <ScrollArea>
         <Outlet />
       </ScrollArea>
-      <nav className="bottomnav">
-        <NavItem to="/p/beranda" icon={Home} label="Beranda" />
-        <NavItem to="/p/jelajah" icon={Compass} label="Jelajah" />
-        <NavItem to="/p/quest" icon={Briefcase} label="Quest Saya" badge={active} />
-        <NavItem to="/p/dompet" icon={Wallet} label="Dompet" />
-        <NavItem to="/p/profil" icon={User} label="Profil" />
-      </nav>
+      <nav className="bottomnav">{children}</nav>
     </>
   )
 }
 
-export function BrandTabs() {
+export function PlayerTabs() {
   const { state } = useStore()
-  const nav = useNavigate()
-  const pending = state.participations.filter(
-    (p) => p.status === 'ditinjau' && state.quests.find((q) => q.id === p.questId)?.brandId === ME_BRAND,
-  ).length
+  const active = state.participations.filter((p) => p.playerId === state.auth.playerId && ['berjalan', 'ditolak'].includes(p.status)).length
   return (
-    <>
-      <ScrollArea>
-        <Outlet />
-      </ScrollArea>
-      <nav className="bottomnav">
-        <NavItem to="/b/beranda" icon={Home} label="Beranda" />
-        <NavItem to="/b/quest" icon={LayoutGrid} label="Quest" badge={pending} />
-        <div className="navitem">
-          <button className="nav-fab" onClick={() => nav('/b/buat')} aria-label="Buat Quest">
-            <Plus size={26} strokeWidth={2.6} />
-          </button>
-        </div>
-        <NavItem to="/b/dompet" icon={Wallet} label="Dompet" />
-        <NavItem to="/b/profil" icon={User} label="Profil" />
-      </nav>
-    </>
+    <Tabs>
+      <NavItem to="/p/beranda" icon={Home} label="Beranda" />
+      <NavItem to="/p/jelajah" icon={Compass} label="Jelajah" />
+      <NavItem to="/p/quest" icon={Briefcase} label="Quest Saya" badge={active} />
+      <NavItem to="/p/dompet" icon={Wallet} label="Dompet" />
+      <NavItem to="/p/profil" icon={User} label="Profil" />
+    </Tabs>
+  )
+}
+
+export function BrandTabs() {
+  const nav = useNavigate()
+  const pending = useBrandSubmissions().filter((p) => p.status === 'ditinjau').length
+  return (
+    <Tabs>
+      <NavItem to="/b/beranda" icon={Home} label="Beranda" />
+      <NavItem to="/b/quest" icon={LayoutGrid} label="Quest" badge={pending} />
+      <div className="navitem">
+        <button className="nav-fab" onClick={() => nav('/b/buat')} aria-label="Buat Quest">
+          <Plus size={26} strokeWidth={2.8} />
+        </button>
+      </div>
+      <NavItem to="/b/dompet" icon={Wallet} label="Dompet" />
+      <NavItem to="/b/profil" icon={User} label="Profil" />
+    </Tabs>
+  )
+}
+
+export function AdminTabs() {
+  const st = useAdminStats()
+  return (
+    <Tabs>
+      <NavItem to="/a/beranda" icon={Home} label="Beranda" />
+      <NavItem to="/a/verifikasi" icon={ShieldCheck} label="Verifikasi" badge={st.kybQueue.length + st.kycQueue.length + st.questQueue.length} />
+      <NavItem to="/a/moderasi" icon={ShieldAlert} label="Moderasi" badge={st.reportedQuests.length + st.openFlags.length + st.appeals.length} />
+      <NavItem to="/a/sengketa" icon={Gavel} label="Sengketa" badge={st.openDisputes.length} />
+      <NavItem to="/a/keuangan" icon={Landmark} label="Keuangan" />
+    </Tabs>
   )
 }

@@ -1,32 +1,34 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { CalendarDays, ChevronDown, ChevronRight, MapPin, MoreVertical, Share2, Star, XCircle } from 'lucide-react'
-import { WORKERS, kategoriById } from '../../data/mock'
-import { useQuestHelpers, useStore } from '../../store/AppStore'
-import { labelSisaHari, rupiah, tanggalPendek, waktuLalu } from '../../utils/format'
+import { BarChart3, CalendarDays, ChevronDown, ChevronRight, MoreVertical, Share2, Star, UserPlus, XCircle } from 'lucide-react'
+import { PROOF_TYPES, kategoriById, packageById } from '../../data/mock'
+import { useMe, useQuestHelpers, useStore } from '../../store/AppStore'
+import { labelSisaHari, labelSisaJam, rupiah, tanggalPendek, waktuLalu } from '../../utils/format'
 import { Screen } from '../../components/Layout'
-import { Avatar, Empty, ProgressBar, Sheet, StatusBadge, TopBar } from '../../components/ui'
-import { QuestCover } from '../../components/QuestCard'
+import { Avatar, Empty, ProgressBar, Sheet, StatusBadge, Tier, TopBar, XpTag } from '../../components/ui'
+import { LocationTag, QuestCover } from '../../components/QuestCard'
 
 const FILTERS = [
   { id: 'semua', label: 'Semua' },
-  { id: 'ditinjau', label: 'Perlu Ditinjau' },
-  { id: 'berjalan', label: 'Dikerjakan' },
-  { id: 'selesai', label: 'Selesai' },
+  { id: 'ditinjau', label: 'Perlu review', match: ['ditinjau'] },
+  { id: 'berjalan', label: 'Dikerjakan', match: ['berjalan', 'ditolak'] },
+  { id: 'sengketa', label: 'Sengketa', match: ['sengketa'] },
+  { id: 'selesai', label: 'Selesai', match: ['selesai'] },
 ]
 
 export default function KelolaQuest() {
   const { id } = useParams()
   const nav = useNavigate()
   const { dispatch, showToast } = useStore()
-  const { quest: getQuest, participantsOf, filled } = useQuestHelpers()
+  const { brand, brandId } = useMe()
+  const { quest: getQuest, participantsOf, filled, playerOf } = useQuestHelpers()
   const [filter, setFilter] = useState('semua')
   const [menu, setMenu] = useState(false)
   const [closeSheet, setCloseSheet] = useState(false)
   const [showDetail, setShowDetail] = useState(false)
   const q = getQuest(id)
 
-  if (!q)
+  if (!q || q.brandId !== brandId)
     return (
       <Screen>
         <TopBar title="Kelola Quest" backTo="/b/quest" />
@@ -35,31 +37,29 @@ export default function KelolaQuest() {
     )
 
   const parts = participantsOf(q.id)
-  const by = (s) => parts.filter((p) => (Array.isArray(s) ? s.includes(p.status) : p.status === s))
-  const counts = { berjalan: by(['berjalan', 'revisi']).length, ditinjau: by('ditinjau').length, selesai: by('selesai').length }
-  const list = filter === 'semua' ? parts : filter === 'berjalan' ? by(['berjalan', 'revisi']) : by(filter)
-  const order = { ditinjau: 0, revisi: 1, berjalan: 2, selesai: 3 }
-  const sorted = [...list].sort((a, b) => order[a.status] - order[b.status])
+  const by = (arr) => parts.filter((p) => arr.includes(p.status))
+  const counts = Object.fromEntries(FILTERS.filter((f) => f.match).map((f) => [f.id, by(f.match).length]))
+  const current = FILTERS.find((f) => f.id === filter)
+  const order = { ditinjau: 0, sengketa: 1, ditolak: 2, berjalan: 3, selesai: 4 }
+  const list = (current.match ? by(current.match) : parts).sort((a, b) => order[a.status] - order[b.status])
   const f = filled(q)
-  const paid = counts.selesai * q.budget
-  const totalBudget = q.slots * q.budget
+  const paid = counts.selesai * q.reward
+  const escrow = q.slots * q.reward
   const k = kategoriById(q.category)
+  const live = q.status === 'aktif'
+  const canInvite = packageById(brand.package).invite && live
 
   return (
     <Screen
-      className={q.status === 'aktif' ? 'pb-cta' : 'pb-nav'}
+      className={live ? 'pb-cta' : 'pb-nav'}
       footer={
-        q.status === 'aktif' && (
+        live && (
           <div className="cta-bar">
             <button className="btn btn-ghost" onClick={() => setCloseSheet(true)}>
-              Tutup Quest
+              Tutup
             </button>
-            <button
-              className="btn btn-primary grow"
-              disabled={counts.ditinjau === 0}
-              onClick={() => nav(`/b/tinjau/${by('ditinjau')[0].id}`)}
-            >
-              {counts.ditinjau > 0 ? `Tinjau ${counts.ditinjau} Hasil Kerja` : 'Tidak ada yang perlu ditinjau'}
+            <button className="btn btn-primary grow" disabled={counts.ditinjau === 0} onClick={() => nav(`/b/tinjau/${by(['ditinjau'])[0].id}`)}>
+              {counts.ditinjau > 0 ? `Review ${counts.ditinjau} Bukti` : 'Tidak ada bukti baru'}
             </button>
           </div>
         )
@@ -75,6 +75,23 @@ export default function KelolaQuest() {
         }
       />
       <div className="pad">
+        {q.status === 'ditinjau_admin' && (
+          <div className="banner info mb12">
+            <span>🕵️</span>
+            <div>
+              <b>Menunggu tinjauan admin.</b> Quest pertama brand ditinjau sebelum tayang. Escrow {rupiah(escrow)} sudah terkunci.
+            </div>
+          </div>
+        )}
+        {['ditolak', 'takedown'].includes(q.status) && (
+          <div className="banner danger mb12">
+            <span>⛔</span>
+            <div>
+              <b>{q.status === 'takedown' ? 'Quest diturunkan admin' : 'Quest ditolak admin'}.</b> {q.adminNote} Escrow yang belum terpakai sudah dikembalikan ke saldo.
+            </div>
+          </div>
+        )}
+
         <div className="card">
           <div className="row top">
             <QuestCover quest={q} size={50} />
@@ -89,9 +106,7 @@ export default function KelolaQuest() {
             </div>
           </div>
           <div className="qmeta">
-            <span className="tag">
-              <MapPin size={13} /> {q.location}
-            </span>
+            <LocationTag quest={q} />
             <span className="tag">
               <CalendarDays size={13} /> {tanggalPendek(q.startDate)} – {tanggalPendek(q.endDate)}
             </span>
@@ -108,22 +123,23 @@ export default function KelolaQuest() {
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div className="xs muted bold">{q.status === 'aktif' ? 'Berakhir' : 'Periode'}</div>
-              <div className="bold">{q.status === 'aktif' ? labelSisaHari(q.endDate) : 'Selesai'}</div>
+              <div className="xs muted bold">Deadline</div>
+              <div className="bold">{live ? labelSisaHari(q.endDate) : '—'}</div>
             </div>
           </div>
           <div className="mt8">
-            <ProgressBar value={f} max={q.slots} />
+            <ProgressBar value={f} max={q.slots} variant="pixel" />
           </div>
         </div>
 
-        <div className="stat-grid mt12">
+        <div className="stat-grid mt12" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
           {[
             ['Dikerjakan', counts.berjalan, 'var(--info)'],
-            ['Ditinjau', counts.ditinjau, 'var(--warning)'],
+            ['Review', counts.ditinjau, 'var(--warning)'],
+            ['Sengketa', counts.sengketa, 'var(--danger)'],
             ['Selesai', counts.selesai, 'var(--success)'],
           ].map(([l, v, c]) => (
-            <div key={l} className="stat center">
+            <div key={l} className="stat center" style={{ padding: 10 }}>
               <div className="v" style={{ color: c }}>
                 {v}
               </div>
@@ -134,13 +150,23 @@ export default function KelolaQuest() {
 
         <div className="card mt12">
           <div className="row between small">
-            <span className="muted bold">Dana terpakai</span>
+            <span className="muted bold">🔒 Escrow terpakai</span>
             <span className="bold">
-              {rupiah(paid)} <span className="muted">/ {rupiah(totalBudget)}</span>
+              {rupiah(paid)} <span className="muted">/ {rupiah(escrow)}</span>
             </span>
           </div>
           <div className="mt8">
-            <ProgressBar value={paid} max={totalBudget} variant="success" thin />
+            <ProgressBar value={paid} max={escrow} variant="success" thin />
+          </div>
+          <div className="row mt12" style={{ gap: 8 }}>
+            <button className="btn sm btn-ghost grow" onClick={() => nav(`/b/laporan/${q.id}`)}>
+              <BarChart3 size={15} /> Laporan
+            </button>
+            {canInvite && (
+              <button className="btn sm btn-soft-teal grow" onClick={() => nav('/b/player')}>
+                <UserPlus size={15} /> Undang player
+              </button>
+            )}
           </div>
         </div>
 
@@ -151,65 +177,68 @@ export default function KelolaQuest() {
           </div>
           {showDetail && (
             <div className="mt12" style={{ textAlign: 'left' }}>
-              <p className="small ink2" style={{ lineHeight: 1.55 }}>
+              <p className="small ink2">🎯 {q.goal}</p>
+              <p className="small ink2 mt8" style={{ lineHeight: 1.55 }}>
                 {q.description}
               </p>
-              <div className="bold xs mt12 mb8">TUGAS</div>
+              <div className="row wrap mt12" style={{ gap: 6 }}>
+                <Tier level={q.minLevel} />
+                <XpTag xp={q.xp} />
+                {PROOF_TYPES.filter((t) => q.proof[t.id]).map((t) => (
+                  <span key={t.id} className="badge teal">
+                    {t.emoji} {t.label}
+                  </span>
+                ))}
+              </div>
+              <div className="bold xs mt12 mb8 muted">TUGAS</div>
               {q.objectives.map((o, i) => (
                 <div key={i} className="bullet small">
                   {i + 1}. {o}
                 </div>
               ))}
-              <div className="bold xs mt12 mb8">PERSYARATAN</div>
+              <div className="bold xs mt12 mb8 muted">SYARAT</div>
               {q.requirements.map((o, i) => (
                 <div key={i} className="bullet small">
                   • {o}
                 </div>
               ))}
-              <div className="row between mt12 small">
-                <span className="muted bold">Bayaran per pekerja</span>
-                <span className="bold text-primary">{rupiah(q.budget)}</span>
-              </div>
             </div>
           )}
         </button>
 
         <div className="section-head">
-          <h2>Pekerja ({parts.length})</h2>
+          <h2>Player ({parts.length})</h2>
         </div>
         <div className="chips mb12">
           {FILTERS.map((x) => (
             <button key={x.id} className={`chip ${filter === x.id ? 'active' : ''}`} onClick={() => setFilter(x.id)}>
               {x.label}
-              {x.id !== 'semua' && counts[x.id] > 0 ? ` (${counts[x.id]})` : ''}
+              {x.match && counts[x.id] > 0 ? ` (${counts[x.id]})` : ''}
             </button>
           ))}
         </div>
 
-        {sorted.length === 0 ? (
+        {list.length === 0 ? (
           <div className="card">
-            <Empty
-              emoji="👀"
-              title={parts.length === 0 ? 'Belum ada pekerja' : 'Tidak ada pekerja di filter ini'}
-              text={parts.length === 0 ? 'Quest kamu sudah tayang. Pekerja yang mengambil quest ini akan muncul di sini.' : undefined}
-            />
+            <Empty emoji="👀" title={parts.length === 0 ? 'Belum ada player' : 'Tidak ada di filter ini'} text={parts.length === 0 ? 'Player yang mengambil quest ini akan muncul di sini.' : undefined} />
           </div>
         ) : (
           <div className="menu-group">
-            {sorted.map((p) => {
-              const w = WORKERS[p.workerId]
+            {list.map((p) => {
+              const w = playerOf(p.playerId)
               const done = p.progress.filter(Boolean).length
+              const flagged = p.checks && Object.values(p.checks).includes('gagal')
               return (
                 <button key={p.id} className="list-item" onClick={() => nav(`/b/tinjau/${p.id}`)}>
                   <Avatar name={w.name} color={w.color} size={42} />
-                  <div className="grow">
+                  <div className="grow" style={{ minWidth: 0 }}>
                     <div className="row between gap6">
                       <span className="bold small ellipsis">{w.name}</span>
                       <StatusBadge status={p.status} />
                     </div>
                     <div className="xs muted row gap4 mt4">
-                      <Star size={11} fill="var(--accent)" color="var(--accent)" /> {w.rating} · Lv.{w.level} ·{' '}
-                      {p.status === 'ditinjau' ? `dikirim ${waktuLalu(p.submittedAt)}` : p.status === 'selesai' ? 'sudah dibayar' : `${done}/${p.progress.length} tugas`}
+                      <Tier xp={w.xp} short /> <Star size={11} fill="var(--primary)" color="var(--primary)" /> {w.rating || '–'} ·{' '}
+                      {p.status === 'ditinjau' ? (flagged ? <span className="text-danger">cek gagal</span> : `auto-lolos ${labelSisaJam(p.autoApproveAt)}`) : p.status === 'selesai' ? (p.autoApproved ? 'lolos otomatis' : 'dibayar') : p.status === 'berjalan' ? `${done}/${p.progress.length} tugas` : p.status === 'ditolak' ? 'menunggu kirim ulang' : `sejak ${waktuLalu(p.submittedAt)}`}
                     </div>
                   </div>
                   <ChevronRight size={18} color="var(--muted)" />
@@ -234,7 +263,7 @@ export default function KelolaQuest() {
             </span>
             <span className="bold small grow">Bagikan quest</span>
           </button>
-          {q.status === 'aktif' && (
+          {live && (
             <button
               className="list-item"
               onClick={() => {
@@ -251,23 +280,16 @@ export default function KelolaQuest() {
         </div>
       </Sheet>
 
-      <Sheet
-        open={closeSheet}
-        onClose={() => setCloseSheet(false)}
-        title="Tutup quest ini?"
-        subtitle="Quest tidak akan terlihat lagi oleh pekerja baru. Sisa dana dari slot yang tidak terpakai akan dikembalikan ke saldo brand."
-      >
-        {(counts.berjalan > 0 || counts.ditinjau > 0) && (
+      <Sheet open={closeSheet} onClose={() => setCloseSheet(false)} title="Tutup quest ini?" subtitle="Quest tidak tampil lagi untuk player baru. Escrow dari slot yang belum diambil dikembalikan ke saldo brand.">
+        {counts.berjalan + counts.ditinjau > 0 && (
           <div className="banner warning mb12">
             <span>⚠️</span>
-            <div>
-              Masih ada {counts.berjalan + counts.ditinjau} pekerja yang sedang mengerjakan atau menunggu tinjauan.
-            </div>
+            <div>{counts.berjalan + counts.ditinjau} player masih mengerjakan atau menunggu review. Slot mereka tetap dihormati.</div>
           </div>
         )}
-        <div className="card flat row between" style={{ background: 'var(--bg)' }}>
-          <span className="small muted bold">Dana dikembalikan</span>
-          <span className="bold text-success">{rupiah((q.slots - counts.selesai) * q.budget)}</span>
+        <div className="card flat row between">
+          <span className="small muted bold">Escrow dikembalikan</span>
+          <span className="bold text-success">{rupiah(Math.max(0, q.slots - parts.length) * q.reward)}</span>
         </div>
         <div className="row mt16">
           <button className="btn btn-ghost grow" onClick={() => setCloseSheet(false)}>
@@ -278,7 +300,7 @@ export default function KelolaQuest() {
             onClick={() => {
               dispatch({ type: 'CLOSE_QUEST', questId: q.id })
               setCloseSheet(false)
-              showToast('Quest ditutup & sisa dana dikembalikan')
+              showToast('Quest ditutup & sisa escrow dikembalikan')
             }}
           >
             Ya, tutup

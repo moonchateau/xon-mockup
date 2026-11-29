@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarDays, Lightbulb, Pencil } from 'lucide-react'
-import { useQuestHelpers, useStore, useWorkerFinance } from '../../store/AppStore'
+import { useMe, usePlayerFinance, useQuestHelpers, useStore } from '../../store/AppStore'
 import { angka, hariIni, rupiah, rupiahSingkat, sisaHari, tanggal, toInputDate } from '../../utils/format'
 import { Screen } from '../../components/Layout'
 import { Empty, Ring, Sheet, TopBar } from '../../components/ui'
@@ -22,14 +22,7 @@ function TargetForm({ initial, onSave }) {
           <button
             key={e}
             onClick={() => setEmoji(e)}
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 14,
-              fontSize: 22,
-              border: `2px solid ${emoji === e ? 'var(--primary)' : 'var(--line)'}`,
-              background: emoji === e ? 'var(--primary-50)' : 'var(--surface)',
-            }}
+            style={{ width: 46, height: 46, borderRadius: 12, fontSize: 22, border: `2px solid ${emoji === e ? 'var(--primary)' : 'var(--line)'}`, background: emoji === e ? 'var(--primary-50)' : 'var(--surface-2)' }}
           >
             {e}
           </button>
@@ -43,13 +36,7 @@ function TargetForm({ initial, onSave }) {
         <span>Nominal target</span>
         <div className="input-wrap">
           <span className="prefix">Rp</span>
-          <input
-            className="input with-prefix"
-            inputMode="numeric"
-            value={amount ? amount.toLocaleString('id-ID') : ''}
-            placeholder="0"
-            onChange={(e) => setAmount(angka(e.target.value))}
-          />
+          <input className="input with-prefix" inputMode="numeric" value={amount ? amount.toLocaleString('id-ID') : ''} placeholder="0" onChange={(e) => setAmount(angka(e.target.value))} />
         </div>
       </label>
       <div className="chips" style={{ marginTop: -6, marginBottom: 14 }}>
@@ -66,15 +53,7 @@ function TargetForm({ initial, onSave }) {
       <button
         className="btn btn-primary block"
         disabled={!name.trim() || amount < 10000}
-        onClick={() =>
-          onSave({
-            emoji,
-            name: name.trim(),
-            amount,
-            deadline: new Date(deadline).toISOString(),
-            createdAt: initial?.createdAt || new Date().toISOString(),
-          })
-        }
+        onClick={() => onSave({ emoji, name: name.trim(), amount, deadline: new Date(deadline).toISOString(), createdAt: initial?.createdAt || new Date().toISOString() })}
       >
         Simpan Target
       </button>
@@ -85,13 +64,14 @@ function TargetForm({ initial, onSave }) {
 export default function Target() {
   const nav = useNavigate()
   const { state, dispatch, showToast } = useStore()
-  const fin = useWorkerFinance()
-  const { filled, myParticipation } = useQuestHelpers()
+  const { playerId } = useMe()
+  const fin = usePlayerFinance()
+  const { canTake, brandOf } = useQuestHelpers()
   const [edit, setEdit] = useState(false)
-  const t = state.target
+  const t = fin.target
 
   const save = (target) => {
-    dispatch({ type: 'SET_TARGET', target })
+    dispatch({ type: 'SET_TARGET', playerId, target })
     setEdit(false)
     showToast('Target keuangan disimpan')
   }
@@ -124,13 +104,10 @@ export default function Target() {
   const perWeek = remaining / weeks
   const questsLeft = Math.ceil(remaining / fin.avgPay)
   const onTrack = perWeek <= fin.avgPay * 1.5
-
   const suggestions = state.quests
-    .filter((q) => q.status === 'aktif' && !myParticipation(q.id) && filled(q) < q.slots)
-    .sort((a, b) => b.budget - a.budget)
+    .filter((q) => canTake(q).ok && !brandOf(q).blocked)
+    .sort((a, b) => b.reward - a.reward)
     .slice(0, 2)
-
-  const milestones = [25, 50, 75, 100]
 
   return (
     <Screen className="pb-nav">
@@ -145,18 +122,18 @@ export default function Target() {
       <div className="pad">
         <div className="card center" style={{ paddingTop: 24, paddingBottom: 20 }}>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <Ring value={saved} max={t.amount} size={168} stroke={14} color="url(#g)">
+            <Ring value={saved} max={t.amount} size={164} stroke={14} color="url(#xon-g)">
               <div style={{ fontSize: 30 }}>{t.emoji}</div>
-              <div className="h1" style={{ fontSize: 28 }}>
+              <div className="h1" style={{ fontSize: 26 }}>
                 {pct}%
               </div>
               <div className="xs muted bold">tercapai</div>
             </Ring>
             <svg width="0" height="0" style={{ position: 'absolute' }}>
               <defs>
-                <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#FFB020" />
-                  <stop offset="100%" stopColor="#5B3DF5" />
+                <linearGradient id="xon-g" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#FFC531" />
+                  <stop offset="100%" stopColor="#2EE6C5" />
                 </linearGradient>
               </defs>
             </svg>
@@ -167,7 +144,7 @@ export default function Target() {
           </div>
           <div className="row mt20" style={{ gap: 8 }}>
             <div className="info-tile grow" style={{ textAlign: 'left' }}>
-              <div className="k">Terkumpul</div>
+              <div className="k">Terkumpul dari reward</div>
               <div className="v text-success">{rupiah(saved)}</div>
             </div>
             <div className="info-tile grow" style={{ textAlign: 'left' }}>
@@ -177,27 +154,14 @@ export default function Target() {
           </div>
         </div>
 
-        {/* Pencapaian */}
         <div className="card mt12">
           <div className="bold small mb12">Pencapaian</div>
           <div className="row between">
-            {milestones.map((m) => {
+            {[25, 50, 75, 100].map((m) => {
               const ok = pct >= m
               return (
                 <div key={m} className="col" style={{ alignItems: 'center', gap: 6 }}>
-                  <span
-                    style={{
-                      width: 46,
-                      height: 46,
-                      borderRadius: 16,
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontSize: 20,
-                      background: ok ? 'var(--accent-50)' : '#f0f1f6',
-                      filter: ok ? 'none' : 'grayscale(1)',
-                      opacity: ok ? 1 : 0.55,
-                    }}
-                  >
+                  <span style={{ width: 46, height: 46, borderRadius: 12, display: 'grid', placeItems: 'center', fontSize: 20, background: ok ? 'var(--primary-50)' : 'var(--surface-2)', filter: ok ? 'none' : 'grayscale(1)', opacity: ok ? 1 : 0.45 }}>
                     {m === 100 ? '🏆' : m === 75 ? '🥇' : m === 50 ? '🥈' : '🥉'}
                   </span>
                   <span className={`xs bold ${ok ? '' : 'muted'}`}>{m}%</span>
@@ -207,24 +171,23 @@ export default function Target() {
           </div>
         </div>
 
-        {/* Rencana */}
         {remaining > 0 ? (
           <div className="card mt12">
             <div className="row mb12">
-              <span className="list-ic" style={{ background: 'var(--primary-50)', color: 'var(--primary)' }}>
+              <span className="list-ic" style={{ background: 'var(--teal-50)', color: 'var(--teal)' }}>
                 <Lightbulb size={19} />
               </span>
               <div className="grow">
                 <div className="bold small">Rencana mencapai target</div>
-                <div className="xs muted">Berdasarkan rata-rata bayaran quest kamu ({rupiahSingkat(fin.avgPay)})</div>
+                <div className="xs muted">Berdasarkan rata-rata reward kamu ({rupiahSingkat(fin.avgPay)})</div>
               </div>
             </div>
             <div className="info-grid">
-              <div className="info-tile" style={{ background: 'var(--bg)', border: 0 }}>
+              <div className="info-tile" style={{ background: 'var(--surface-2)', border: 0 }}>
                 <div className="k">Kekurangan</div>
                 <div className="v">{rupiahSingkat(remaining)}</div>
               </div>
-              <div className="info-tile" style={{ background: 'var(--bg)', border: 0 }}>
+              <div className="info-tile" style={{ background: 'var(--surface-2)', border: 0 }}>
                 <div className="k">Per minggu</div>
                 <div className="v">{rupiahSingkat(perWeek)}</div>
               </div>
@@ -232,8 +195,7 @@ export default function Target() {
             <div className={`banner ${onTrack ? 'success' : 'warning'} mt12`}>
               <span>{onTrack ? '💪' : '⚡'}</span>
               <div>
-                Selesaikan <b>± {questsLeft} quest lagi</b> dalam {weeks} minggu.{' '}
-                {onTrack ? 'Kamu berada di jalur yang tepat!' : 'Ambil quest dengan bayaran lebih besar biar makin cepat.'}
+                Selesaikan <b>± {questsLeft} quest lagi</b> dalam {weeks} minggu. {onTrack ? 'Kamu di jalur yang tepat!' : 'Naik level untuk membuka quest reward lebih besar.'}
               </div>
             </div>
           </div>
@@ -241,7 +203,7 @@ export default function Target() {
           <div className="banner success mt12">
             <span style={{ fontSize: 20 }}>🎉</span>
             <div>
-              <b>Selamat! Target tercapai.</b> Saatnya pasang target baru yang lebih besar.
+              <b>Selamat! Target tercapai.</b> Pasang target baru yang lebih besar.
             </div>
           </div>
         )}
@@ -256,7 +218,7 @@ export default function Target() {
                 <QuestCard key={q.id} quest={q} showSlots={false} />
               ))}
             </div>
-            <button className="btn btn-soft block mt12" onClick={() => nav('/p/jelajah?urut=bayaran')}>
+            <button className="btn btn-soft block mt12" onClick={() => nav('/p/jelajah?urut=reward')}>
               Lihat quest lainnya
             </button>
           </>
